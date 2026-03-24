@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LinkShield - Cybersecurity Suite</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* Add some basic styles for tabs if not in style.css */
+        .nav-tabs {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+            gap: 20px;
+        }
+
+        .nav-tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            font-weight: bold;
+            border-bottom: 3px solid transparent;
+            color: #7f8c8d;
+            transition: all 0.3s;
+        }
+
+        .nav-tab.active {
+            color: #3498db;
+            border-bottom: 3px solid #3498db;
+        }
+
+        .panel {
+            display: none;
+        }
+
+        .panel.active {
+            display: block;
+            animation: fadeIn 0.5s;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Mail Scanner Specifics */
+        .mail-results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+            text-align: left;
+        }
+
+        .mail-card {
+            background: rgba(255, 255, 255, 0.05);
+            /* Assuming dark mode based on context, adjust if needed */
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid #eee;
+        }
+
+        .mail-card h4 {
+            margin-top: 0;
+            color: #555;
+            font-size: 0.9em;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+
+        .badge-success {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .badge-danger {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .badge-warning {
+            background: #fff3cd;
+            color: #856404;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">🛡️ LinkShield</div>
+            <p class="subtitle">Complete Cyber Protection Suite</p>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="nav-tabs">
+            <div class="nav-tab active" onclick="switchTab('url')">URL Scanner</div>
+            <div class="nav-tab" onclick="switchTab('mail')">Mail Scanner</div>
+        </div>
+
+        <!-- URL Scanner Panel -->
+        <div id="urlPanel" class="panel active">
+            <div class="scanner">
+                <input type="text" id="urlInput" placeholder="Enter URL here (e.g. google.com)...">
+                <button onclick="scanUrl()">Scan URL</button>
+            </div>
+            <div id="urlResults" class="results"></div>
+        </div>
+
+        <!-- Mail Scanner Panel -->
+        <div id="mailPanel" class="panel">
+            <div class="scanner">
+                <input type="email" id="emailInput" placeholder="Enter Email here (e.g. user@example.com)...">
+                <button onclick="scanEmail()">Verify Email</button>
+            </div>
+            <div id="mailResults" class="results"></div>
+        </div>
+
+    </div>
+
+    <script>
+        let ecgAnimation;
+
+        // === Tab Switching ===
+        function switchTab(tab) {
+            document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+
+            if (tab === 'url') {
+                document.querySelector('.nav-tab:nth-child(1)').classList.add('active');
+                document.getElementById('urlPanel').classList.add('active');
+            } else {
+                document.querySelector('.nav-tab:nth-child(2)').classList.add('active');
+                document.getElementById('mailPanel').classList.add('active');
+            }
+        }
+
+        // === ECG Animation for URL Scanner (Existing) ===
+        function drawECG(canvas, riskColor) {
+            if (!canvas) return; // Guard clause
+            const ctx = canvas.getContext('2d');
+            const width = canvas.width;
+            const height = canvas.height;
+            let x = 0;
+            let points = [];
+
+            function addPoint() {
+                const y = height / 2 + Math.sin(x / 5) * 20 + (Math.random() * 5);
+                points.push(y);
+                if (points.length > width) points.shift();
+            }
+
+            function animate() {
+                ctx.clearRect(0, 0, width, height);
+                ctx.beginPath();
+                ctx.strokeStyle = riskColor;
+                ctx.lineWidth = 2;
+                points.forEach((y, i) => {
+                    if (i === 0) ctx.moveTo(i, y);
+                    else ctx.lineTo(i, y);
+                });
+                ctx.stroke();
+                addPoint();
+                x += 2;
+                ecgAnimation = requestAnimationFrame(animate);
+            }
+            animate();
+        }
+
+        // === URL Scanner Logic (Existing) ===
+        async function scanUrl() {
+            const url = document.getElementById('urlInput').value;
+            if (!url) return alert("Please enter a URL");
+
+            const resultsDiv = document.getElementById('urlResults');
+            if (ecgAnimation) cancelAnimationFrame(ecgAnimation);
+            resultsDiv.innerHTML = '<p class="loading">Scanning URL...</p>';
+
+            try {
+                const response = await fetch('/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+                const data = await response.json();
+
+                // Determine risk color
+                let riskColor, riskText;
+                if (data.risk_score === "High") { riskColor = "#e74c3c"; riskText = "High Risk"; }
+                else if (data.risk_score === "Medium") { riskColor = "#f39c12"; riskText = "Medium Risk"; }
+                else { riskColor = "#27ae60"; riskText = "Low Risk"; }
+
+                resultsDiv.innerHTML = `
+            <div class="result-card creative">
+                <h3>Scan Results</h3>
+                <div class="risk-meter" style="border-color:${riskColor}">
+                    <span style="background-color:${riskColor}">${riskText}</span>
+                </div>
+                <!-- ... (Rest of existing UI logic) ... -->
+                <p><strong>VirusTotal:</strong> ${data.vt_result} Alerts</p>
+                <div class="domain-info">
+                   <strong>Domain:</strong> ${data.domain_info.registrar || 'Unknown'}
+                </div>
+                <canvas id="ecgCanvas" width="580" height="120"></canvas>
+            </div>
+        `;
+
+                const canvas = document.getElementById('ecgCanvas');
+                drawECG(canvas, riskColor);
+
+            } catch (err) {
+                resultsDiv.innerHTML = '<p class="error">Error scanning URL.</p>';
+                console.error(err);
+            }
+        }
+
+        // === Mail Scanner Logic (New) ===
+        async function scanEmail() {
+            const email = document.getElementById('emailInput').value;
+            if (!email) return alert("Please enter an email");
+
+            const resultsDiv = document.getElementById('mailResults');
+            resultsDiv.innerHTML = '<p class="loading">Verifying Email...</p>';
+
+            try {
+                const response = await fetch('/api/verify-email', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, enable_smtp_probe: false }) // Default false
+                });
+                const data = await response.json();
+
+                // Error handling from API
+                if (data.error) {
+                    resultsDiv.innerHTML = `<p class="error">${data.error}</p>`;
+                    return;
+                }
+
+                // Determine Badge Color based on Confidence
+                let confClass = 'badge-success';
+                if (data.confidence === 'Medium') confClass = 'badge-warning';
+                if (data.confidence === 'Low') confClass = 'badge-danger';
+
+                resultsDiv.innerHTML = `
+            <div class="result-card">
+                <h3>Verification Report</h3>
+                <div style="margin-bottom: 20px;">
+                    <span class="badge ${confClass}" style="font-size: 1.2em;">
+                        Confidence: ${data.confidence}
+                    </span>
+                    ${data.is_disposable ? '<span class="badge badge-danger">Disposable</span>' : ''}
+                </div>
+
+                <div class="mail-results-grid">
+                    <div class="mail-card">
+                        <h4>Syntax & Domain</h4>
+                        <div>Syntax: ${data.format_valid !== false ? '✅ Valid' : '❌ Invalid'}</div>
+                        <div>MX Records: ${data.mx && data.mx.length > 0 ? '✅ Found' : '❌ Missing'}</div>
+                    </div>
+                    
+                    <div class="mail-card">
+                        <h4>Security Records</h4>
+                        <div>SPF: ${data.spf ? '✅ Present' : '❌ Missing'}</div>
+                        <div>DMARC: ${data.dmarc ? '✅ Present' : '❌ Missing'}</div>
+                    </div>
+
+                    <div class="mail-card">
+                        <h4>Metadata</h4>
+                        <div>Domain Age: ${data.whois_age_days ? data.whois_age_days + ' days' : 'Unknown'}</div>
+                        <div>Catch-All: ${data.catch_all}</div>
+                    </div>
+                </div>
+
+                ${data.smtp_result !== "Disabled" ? `<div style="margin-top:10px;"><strong>SMTP Probe:</strong> ${data.smtp_result}</div>` : ''}
+                
+                ${data.flags.length > 0 ?
+                        `<div style="margin-top:15px; color: #e74c3c;">
+                        <strong>Flags:</strong> ${data.flags.join(', ')}
+                    </div>` : ''
+                    }
+            </div>
+        `;
+
+            } catch (err) {
+                resultsDiv.innerHTML = '<p class="error">Error verifying email.</p>';
+                console.error(err);
+            }
+        }
+    </script>
+</body>
+
+</html>
